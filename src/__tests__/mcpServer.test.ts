@@ -42,6 +42,7 @@ const EXPECTED_TOOLS = [
   "schedule_workout",
   "send_to_device",
   "set_nutrition_goals",
+  "sync_garmin",
   "unarchive_plan",
   "update_meal_entry",
   "upload_and_schedule_plan",
@@ -771,6 +772,12 @@ describe("Garmin and Renpho are optional (a profile without a Garmin login)", ()
     const wellness = await callTool(client, "get_wellness", { days: 7 });
     expect(wellness.isError).toBe(false);
     expect(wellness.value.sync.garmin).toBe("not connected");
+  });
+
+  it("sync_garmin is refused for a profile without a Garmin login", async () => {
+    const out = await callTool(client, "sync_garmin", {});
+    expect(out.isError).toBe(true);
+    expect(out.text).toMatch(/Profile "PLAIN" has no Garmin login/);
   });
 
   it("the plan and food tools work for it as for any profile", async () => {

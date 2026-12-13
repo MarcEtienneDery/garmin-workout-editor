@@ -241,6 +241,7 @@ An MCP server exposes this repo's functionality to Claude, so the model can revi
 |---|---|
 | Garmin reads | `list_profiles`, `get_activities`, `list_workouts`, `get_workout`, `export_workouts`, `list_devices` |
 | Recovery | `get_readiness`, `get_wellness` |
+| Sync | `sync_garmin` |
 | Food log | `log_meal`, `get_nutrition`, `update_meal_entry`, `delete_meal_entry`, `set_nutrition_goals` |
 | Plans | `list_plans`, `read_plan`, `write_plan`, `upsert_plan_workout`, `validate_plan`, `list_exercise_names`, `unarchive_plan` |
 | Garmin writes | `upload_workouts`, `upload_single_workout`, `schedule_plan`, `upload_and_schedule_plan`, `archive_plan`, `send_to_device` |
