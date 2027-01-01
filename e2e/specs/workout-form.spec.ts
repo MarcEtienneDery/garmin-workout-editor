@@ -204,8 +204,8 @@ test.describe("The workout form: name, type, days", () => {
     await form(me).getByLabel("Type of workout").selectOption("running");
     await expect(me.locator("#dlgTitle")).toHaveText("Make it a run workout?");
     await me.locator("#dlgOk").click();
+    await expect.poll(async () => (await workout(me, 0)).workoutType).toBe("running");
     const w = await workout(me, 0);
-    expect(w.workoutType).toBe("running");
     expect(w.steps.map((s: Step) => [s.stepType, s.endCondition, s.endConditionValue])).toEqual([["warmup", "time", 600], ["interval", "distance", 5000], ["cooldown", "time", 300]]);
   });
 });

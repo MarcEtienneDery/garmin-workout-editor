@@ -14,9 +14,13 @@ const cellOf = (page: Page, day: string) => page.getByRole("button", { name: lon
 const weekOf = (page: Page, day: string) => page.locator(".cweek").filter({ has: cellOf(page, day) });
 
 async function box(locator: Locator) {
-  const b = await locator.boundingBox();
-  if (!b) throw new Error("the element has no box");
-  return b;
+  // The month is drawn again when the calendar reloads after a move: an element replaced while it is measured has no box.
+  let b: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect(async () => {
+    b = await locator.boundingBox();
+    expect(b, "the element has no box").not.toBeNull();
+  }).toPass({ timeout: 7_000 });
+  return b!;
 }
 
 async function addPlan(profile: Profile, suffix: string, workouts: object[]): Promise<{ path: string; name: string }> {
