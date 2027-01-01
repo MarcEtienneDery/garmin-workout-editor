@@ -39,6 +39,7 @@ Data flow for activities: Garmin to the `activities` table (sync), table to the 
 - Use `normalizeActivityType()` from `src/mocks.setup.ts` for activity types.
 - Weights: activity sets use `maxWeight / 453.6` (grams to lbs); workout steps convert grams to lbs unless the unit is already `pound`.
 - Open-ended steps use `endCondition: "lap.button"` with `endConditionValue: 0`.
+- `restUntilLap: true` on a step is a rest after it that ends on the lap button, instead of the timed `restTimeSeconds` (never both). A superset has it on every exercise but the last by default; existing supersets are left as written.
 - Keep the pause between detail calls (`GARMIN_DETAIL_GAP_MS`, 500 ms by default) in the activity sync and the `setTimeout` delays in the workout detail loops; they are rate limiting.
 
 ## MCP server

@@ -153,12 +153,52 @@ describe("edits", () => {
     expect(M.sameSets(varied, 1, 3)).toBeNull();
   });
 
-  it("makes two exercises a superset: done as often as the more sets of the two, with the rest after the round only", () => {
+  it("makes two exercises a superset: done as often as the more sets of the two, with a lap rest between them and the timed rest after the round", () => {
     const out = write(UPPER, (b) => M.joinBlocks(b, 1, 2, { superset: true }));
     const blocks = M.toBlocks(out.steps);
     expect(blocks.map((b: any) => [b.steps.length, b.times])).toEqual([[1, 1], [2, 3], [1, 3], [2, 2]]);
     expect(blocks[1].steps.map((s: Step) => s.restTimeSeconds)).toEqual([undefined, 90]);
+    expect(blocks[1].steps.map((s: Step) => s.restUntilLap)).toEqual([true, undefined]);
     expect(garminDiff(out)).toEqual([]);
+  });
+
+  describe("the lap rests of a superset", () => {
+    const rests = (b: any) => b.steps.map((s: Step) => (s.restUntilLap ? "lap" : s.restTimeSeconds ?? 0));
+    const lapped = () => M.lapRests(M.toBlocks(SUPERSETS.steps), 3);
+
+    it("leaves a superset as it was written until asked, then rests on the lap button between its exercises only", () => {
+      expect(rests(M.toBlocks(SUPERSETS.steps)[3])).toEqual([0, 0, 45]);
+      expect(rests(lapped()[3])).toEqual(["lap", "lap", 45]);
+      expect(garminDiff({ ...SUPERSETS, steps: M.fromBlocks(lapped()) })).toEqual([]);
+    });
+
+    it("gives an added exercise the rest after the round, and the one before it a lap rest", () => {
+      const out = M.addToSuperset(M.toBlocks(SUPERSETS.steps), 1, M.newSet("PUSH_UP"));
+      expect(out[1].steps[2].exerciseName).toBe("PUSH_UP");
+      expect(rests(out[1])).toEqual([0, "lap", 75]);
+    });
+
+    it("keeps each rest in its place when the exercises change order", () => {
+      const out = M.moveInside(lapped(), 3, 2, -1);
+      expect(out[3].steps.map((s: Step) => s.exerciseName)).toEqual(["STANDING_EZ_BAR_BICEPS_CURL", "PULL_APART", "LYING_EZ_BAR_TRICEPS_EXTENSION"]);
+      expect(rests(out[3])).toEqual(["lap", "lap", 45]);
+    });
+
+    it("gives exercises that leave the superset the rest after the round, and so the one that becomes the last", () => {
+      expect(M.splitBlock(lapped(), 3).slice(3).map(rests)).toEqual([[45], [45], [45]]);
+      expect(M.takeOut(lapped(), 3, 0, { keep: true, times: 2 }).slice(3).map(rests)).toEqual([[45], ["lap", 45]]);
+      expect(M.takeOut(lapped(), 3, 2).slice(3).map(rests)).toEqual([["lap", 45]]);
+      expect(M.moveInside(lapped(), 3, 2, 1).slice(3).map(rests)).toEqual([["lap", 45], [45]]);
+    });
+
+    it("is either timed or until the lap button, never both", () => {
+      const st = M.withLapRest(M.newSet("PUSH_UP", { rest: 90 }));
+      expect([st.restTimeSeconds, st.restUntilLap]).toEqual([undefined, true]);
+      expect([M.withRest(st, 30).restTimeSeconds, M.withRest(st, 30).restUntilLap]).toEqual([30, undefined]);
+      const both = { workoutName: "Both", workoutType: "strength_training", steps: [{ ...st, restTimeSeconds: 30 }] };
+      expect(M.check(both, known).map((p: any) => p.field)).toEqual(["rest"]);
+      expect(() => editor.validateWorkout(both as never)).toThrow("not both");
+    });
   });
 
   it("splits a superset back into its exercises, each with the superset's sets, never joined to a neighbour", () => {

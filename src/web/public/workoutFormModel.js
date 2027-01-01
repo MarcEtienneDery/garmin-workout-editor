@@ -149,9 +149,20 @@
     return patched(st, { targetType: type, targetValueOne: one, targetValueTwo: two });
   }
 
-  const withRest = (st, seconds) => patched(st, { restTimeSeconds: num(seconds) > 0 ? seconds : undefined });
+  const withRest = (st, seconds) => patched(st, { restTimeSeconds: num(seconds) > 0 ? seconds : undefined, restUntilLap: undefined });
+  const withLapRest = (st) => patched(st, { restTimeSeconds: undefined, restUntilLap: true });
+  const hasRest = (st) => num(st.restTimeSeconds) > 0 || st.restUntilLap === true;
+  const restLike = (st, from) => (from.restUntilLap ? withLapRest(st) : withRest(st, from.restTimeSeconds));
 
   const isExercise = (st) => isStep(st) && !!st.exerciseName && !["warmup", "cooldown", "rest", "recovery"].includes(st.stepType);
+  const isSuperset = (b) => b.steps.length > 1 && b.steps.every(isExercise);
+  const lapBetween = (steps) => steps.map((st, i) => (i < steps.length - 1 ? withLapRest(st) : st));
+  const roundRest = (b, st) => (isSuperset(b) && st.restUntilLap ? restLike(st, b.steps[b.steps.length - 1]) : st);
+
+  function without(b, j) {
+    const left = b.steps.filter((_, m) => m !== j);
+    return left.map((st, i) => (i === left.length - 1 ? roundRest(b, st) : st));
+  }
 
 
   const isNested = (st) => isStep(st) && Array.isArray(st.repeatSteps);
@@ -170,7 +181,8 @@
       for (const s of inner) {
         const prev = merged[merged.length - 1];
         const rest = s.stepType === "rest" && endOf(s).by === "time" && endOf(s).value > 0 ? endOf(s).value : 0;
-        if (rest && prev && prev.stepType !== "rest" && !num(prev.restTimeSeconds)) merged[merged.length - 1] = { ...prev, restTimeSeconds: rest };
+        if (rest && prev && prev.stepType !== "rest" && !hasRest(prev)) merged[merged.length - 1] = { ...prev, restTimeSeconds: rest };
+        else if (s.stepType === "rest" && endOf(s).by === "lap" && prev && prev.stepType !== "rest" && !hasRest(prev)) merged[merged.length - 1] = withLapRest(prev);
         else merged.push(s);
       }
       const gi = next++;
@@ -258,7 +270,7 @@
   }
 
   function takeOut(blocks, k, j, { keep = false, times = 1 } = {}) {
-    const b = blocks[k], st = b.steps[j], left = b.steps.filter((_, m) => m !== j);
+    const b = blocks[k], st = roundRest(b, b.steps[j]), left = without(b, j);
     const rest = left.length ? [{ ...b, steps: left }] : [];
     const out = keep ? [{ ...once(st), times: Math.max(1, times) }] : [];
     return [...blocks.slice(0, k), ...(keep && j === 0 ? [...out, ...rest] : [...rest, ...out]), ...blocks.slice(k + 1)];
@@ -268,11 +280,11 @@
     const b = blocks[k], to = j + by;
     if (to >= 0 && to < b.steps.length) {
       const steps = [...b.steps];
-      [steps[j], steps[to]] = [steps[to], steps[j]];
+      [steps[j], steps[to]] = isSuperset(b) ? [restLike(steps[to], steps[j]), restLike(steps[j], steps[to])] : [steps[to], steps[j]];
       return blocks.map((x, i) => (i === k ? { ...b, steps } : x));
     }
     if (b.steps.length === 1) return blocks;
-    const st = b.steps[j], left = { ...b, steps: b.steps.filter((_, m) => m !== j) }, alone = once(st);
+    const left = { ...b, steps: without(b, j) }, alone = once(roundRest(b, b.steps[j]));
     return [...blocks.slice(0, k), ...(to < 0 ? [alone, left] : [left, alone]), ...blocks.slice(k + 1)];
   }
 
@@ -280,14 +292,21 @@
     const parts = blocks.slice(k, k + count), steps = parts.flatMap((b) => b.steps);
     const times = Math.max(2, ...parts.map((b) => b.times));
     const keptGi = parts.find((b) => b.times > 1 && b.gi !== undefined);
-    const joined = superset ? steps.map((st, i) => (i < steps.length - 1 ? withRest(st, 0) : st)) : steps;
+    const joined = superset ? lapBetween(steps) : steps;
     return [...blocks.slice(0, k), { steps: joined, times, gi: keptGi ? keptGi.gi : undefined }, ...blocks.slice(k + count)];
+  }
+
+  const lapRests = (blocks, k) => blocks.map((b, i) => (i === k ? { ...b, steps: lapBetween(b.steps) } : b));
+
+  function addToSuperset(blocks, k, st) {
+    const b = blocks[k];
+    return insertInto(updateStep(blocks, k, b.steps.length - 1, withLapRest), k, undefined, [restLike(st, b.steps[b.steps.length - 1])]);
   }
 
   function splitBlock(blocks, k) {
     const b = blocks[k];
     if (b.steps.length < 2) return blocks;
-    return [...blocks.slice(0, k), ...b.steps.map((st, j) => ({ steps: [st], times: b.times, gi: j === 0 ? b.gi : undefined })), ...blocks.slice(k + 1)];
+    return [...blocks.slice(0, k), ...b.steps.map((st, j) => ({ steps: [roundRest(b, st)], times: b.times, gi: j === 0 ? b.gi : undefined })), ...blocks.slice(k + 1)];
   }
 
 
@@ -315,7 +334,7 @@
         const last = cards[cards.length - 1];
         if (last && last.kind === "exercise" && last.name === one.exerciseName && last.k + last.count === k) { last.count++; return; }
         cards.push({ kind: "exercise", k, count: 1, name: one.exerciseName });
-      } else if (b.steps.length > 1 && b.steps.every(isExercise)) cards.push({ kind: "superset", k, count: 1 });
+      } else if (isSuperset(b)) cards.push({ kind: "superset", k, count: 1 });
       else if (b.times > 1) cards.push({ kind: "repeat", k, count: 1 });
       else cards.push({ kind: "step", k, count: 1 });
     });
@@ -400,6 +419,8 @@
         if (!st.benchmarkKey) add(i, "weight", "err", "A percentage of which exercise's 1RM?");
       }
       if (st.restTimeSeconds !== undefined && !(num(st.restTimeSeconds) >= 0)) add(i, "rest", "err", "A rest of 0 or more.");
+      if (st.restUntilLap !== undefined && typeof st.restUntilLap !== "boolean") add(i, "rest", "err", "restUntilLap is true or false.");
+      else if (st.restUntilLap && num(st.restTimeSeconds) > 0) add(i, "rest", "err", "A rest is timed or ends on the lap button, not both.");
       if (st.exerciseName && known && !known(st.exerciseName)) add(i, "exercise", "err", `${st.exerciseName} is not one of Garmin's exercises.`);
       if (!st.exerciseName && ["interval", "exercise"].includes(st.stepType) && (st.weight !== undefined || st.endCondition === "reps") && modeOf(w) === "strength") add(i, "exercise", "warn", "Pick the exercise.");
       const t = targetOf(st);
@@ -430,9 +451,9 @@
     SPORTS, TYPES, TARGETS, PRESETS,
     modeOf, kindLabel, targetUnit, targetsFor, prettyName,
     clock, parseClock, paceText, parsePace, kmhText, parseKmh, parseNumber, distanceUnit, distanceIn, parseDistance, weightText, parseWeight,
-    endOf, withEnd, targetOf, withTarget, withRest, isExercise, patched, formProblem,
+    endOf, withEnd, targetOf, withTarget, withRest, withLapRest, hasRest, isExercise, patched, formProblem,
     flatten, toBlocks, fromBlocks,
-    once, setTimes, insertBlocks, removeBlocks, moveBlocks, duplicateBlocks, updateStep, insertInto, takeOut, moveInside, joinBlocks, splitBlock, eachSet, sameSets, copyStep,
+    once, setTimes, insertBlocks, removeBlocks, moveBlocks, duplicateBlocks, updateStep, insertInto, takeOut, moveInside, joinBlocks, lapRests, addToSuperset, splitBlock, eachSet, sameSets, copyStep,
     strengthCards,
     newStep, newSet, defaultTime, starterSteps, newWorkout,
     check, searchExercises,

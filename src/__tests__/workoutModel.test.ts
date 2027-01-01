@@ -62,6 +62,16 @@ describe("the step tree", () => {
     expect([M.weight(195), M.weight(195, "kg")]).toEqual(["195 lb", "88.5 kg"]);
   });
 
+  it("shows a rest until the lap button and adds no time for it", () => {
+    const set = { stepType: "interval", targetType: "no.target", exerciseName: "PUSH_UP", endCondition: "reps", endConditionValue: 10, reps: 10 };
+    const lap = { ...set, restUntilLap: true };
+    expect(M.describeSet(lap, 1).rest).toBe("until lap");
+    expect(M.describeStep(lap, {}).metrics).toContainEqual({ value: "Lap button", label: "Rest" });
+    const seconds = (st: unknown) => M.analyze({ workoutType: "strength_training", steps: [st] });
+    expect(seconds(lap).seconds).toBe(seconds(set).seconds);
+    expect(seconds(lap).open).toBe(0);
+  });
+
   it("calls a repeat of two exercises a superset", () => {
     const a = { endCondition: "reps", endConditionValue: 10, numberOfRepeats: 3, repeatGroupIndex: 0 };
     const tree = M.buildTree([step({ ...a, exerciseName: "PULL_UP" }), step({ ...a, exerciseName: "PUSH_UP" })]);

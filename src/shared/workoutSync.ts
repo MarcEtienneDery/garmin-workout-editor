@@ -18,7 +18,7 @@ type Plain = Record<string, unknown>;
 function cleanStep(step: WorkoutStep): Plain {
   const out: Plain = {};
   for (const [key, value] of Object.entries(step)) {
-    if (key === "stepOrder" || value === undefined || value === null || value === "") continue;
+    if (key === "stepOrder" || value === undefined || value === null || value === "" || value === false) continue;
     if (value === 0 && key !== "repeatGroupIndex") continue;
     if (key === "targetType" && value === "no.target") continue;
     out[key] = value;

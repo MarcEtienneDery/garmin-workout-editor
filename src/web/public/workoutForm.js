@@ -147,7 +147,15 @@
       return null;
     }
 
-    const restInput = (ctx, k, j, st, label) => entry({ value: st.restTimeSeconds ? M.clock(st.restTimeSeconds) : "", label, fk: `rest:${k}:${j}`, mode: "numeric", placeholder: "—", list: listId },
+    function restInput(ctx, k, j, st, label) {
+      const by = h("select", { "aria-label": `${label}: timed or lap button`, title: "A timed rest, or one that ends when you press the lap button", "data-fk": `restby:${k}:${j}` });
+      for (const [v, text] of [["time", "time"], ["lap", "lap"]]) by.add(new Option(text, v));
+      by.value = st.restUntilLap ? "lap" : "time";
+      by.onchange = () => writeStep(ctx, k, j, by.value === "lap" ? M.withLapRest : (s) => M.withRest(s, 0));
+      return h("span", { class: "wf-end" }, st.restUntilLap ? null : restTime(ctx, k, j, st, label), by);
+    }
+
+    const restTime = (ctx, k, j, st, label) => entry({ value: st.restTimeSeconds ? M.clock(st.restTimeSeconds) : "", label, fk: `rest:${k}:${j}`, mode: "numeric", placeholder: "—", list: listId },
       (t) => (t ? M.parseClock(t, "s") : 0), "Not a time", (sec) => writeStep(ctx, k, j, (s) => M.withRest(s, sec)));
 
 
@@ -381,7 +389,7 @@
 
     function joinNext(ctx, card, next) {
       if (next.kind === "exercise") return M.joinBlocks(ctx.blocks, card.k, 2, { superset: true });
-      const st = M.withRest(ctx.blocks[card.k].steps[0], 0);
+      const st = M.withLapRest(ctx.blocks[card.k].steps[0]);
       return M.removeBlocks(M.insertInto(ctx.blocks, next.k, 0, [st]), card.k);
     }
 
@@ -392,13 +400,14 @@
 
     function supersetCard(ctx, card, c) {
       const { blocks } = ctx, k = card.k, b = blocks[k];
-      const items = cardMenu(ctx, c, "Superset", [{ label: "Split into its exercises", run: () => writeBlocks(ctx, M.splitBlock(blocks, k)) }]);
+      const items = cardMenu(ctx, c, "Superset", [
+        b.steps.slice(0, -1).some((st) => !st.restUntilLap) && { label: "Lap rest between exercises", run: () => writeBlocks(ctx, M.lapRests(blocks, k)) },
+        { label: "Split into its exercises", run: () => writeBlocks(ctx, M.splitBlock(blocks, k)) }]);
       const li = h("li", { class: "wf-card wf-ss k-work", "data-c": c }, groupHead(ctx, k, "Superset", "rounds", items));
       b.steps.forEach((st, j) => li.append(member(ctx, k, j, st, j === b.steps.length - 1)));
       li.append(h("div", { class: "wf-cfoot" }, link("+ Exercise", `ssadd:${k}`, () => pickExercise().then((name) => {
         if (!name) return;
-        const last = b.steps[b.steps.length - 1], added = M.withRest(M.newSet(name, { reps: M.endOf(last).value || 10 }), last.restTimeSeconds || 0);
-        writeBlocks(ctx, M.insertInto(M.updateStep(blocks, k, b.steps.length - 1, (s) => M.withRest(s, 0)), k, undefined, [added]));
+        writeBlocks(ctx, M.addToSuperset(blocks, k, M.newSet(name, { reps: M.endOf(b.steps[b.steps.length - 1]).value || 10 })));
       }), "Add an exercise to the superset")));
       return li;
     }
@@ -437,7 +446,7 @@
       kind.value = st.stepType ?? "";
       kind.onchange = () => writeStep(ctx, k, j, (s) => M.patched(s, { stepType: kind.value }));
 
-      const rested = st.restTimeSeconds ? { label: "No rest after it", run: () => writeStep(ctx, k, j, (s) => M.withRest(s, 0)) } : { label: "Add a rest after it", run: () => writeStep(ctx, k, j, (s) => M.withRest(s, 60)) };
+      const rested = M.hasRest(st) ? { label: "No rest after it", run: () => writeStep(ctx, k, j, (s) => M.withRest(s, 0)) } : { label: "Add a rest after it", run: () => writeStep(ctx, k, j, (s) => M.withRest(s, 60)) };
       const items = c !== null
         ? cardMenu(ctx, c, "Step", [{ label: "Repeat it", run: () => writeBlocks(ctx, M.setTimes(ctx.blocks, k, 2)) }, rested])
         : insideMenu(ctx, k, j, "Step", [
@@ -450,7 +459,7 @@
       const row = h("div", { class: `wf-step k-${WM.kindOf(st)}` }, c !== null ? grip() : h("span"), fields, menu(items, "More for this step", `menu:${key}`));
       const under = [];
       if (st.exerciseName) under.push(h("small", { class: "wf-dim", text: M.prettyName(st.exerciseName) }));
-      if (st.restTimeSeconds) under.push(h("div", { class: "wf-then" }, h("span", { class: "wf-fl", text: "Then rest" }), restInput(ctx, k, j, st, "Then rest"), h("button", { type: "button", class: "wf-x", title: "No rest after it", "aria-label": "No rest after it", "data-fk": `restx:${key}`, onclick: () => writeStep(ctx, k, j, (s) => M.withRest(s, 0)) }, "×")));
+      if (M.hasRest(st)) under.push(h("div", { class: "wf-then" }, h("span", { class: "wf-fl", text: "Then rest" }), restInput(ctx, k, j, st, "Then rest"), h("button", { type: "button", class: "wf-x", title: "No rest after it", "aria-label": "No rest after it", "data-fk": `restx:${key}`, onclick: () => writeStep(ctx, k, j, (s) => M.withRest(s, 0)) }, "×")));
       under.push(messages(ctx, ctx.offsets[k] + j));
       if (under.some(Boolean)) row.append(h("div", { class: "wf-under" }, under));
       return row;
