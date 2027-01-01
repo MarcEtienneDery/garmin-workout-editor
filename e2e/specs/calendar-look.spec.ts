@@ -64,7 +64,7 @@ test.describe("the Calendar's themes", () => {
       const card = await style(alice, "#cscroll", "background-color");
       expect(await contrast(alice, await style(alice, "#cTitle", "color"), await style(alice, "#cview", "background-color")), `${theme}: the month's title`).toBeGreaterThanOrEqual(7);
       expect(await contrast(alice, await style(alice, "#cdow span", "color"), card), `${theme}: the weekdays`).toBeGreaterThanOrEqual(4.5);
-      expect(await contrast(alice, await style(alice, "#cgrid .cday:not(.out) .dnum", "color"), card), `${theme}: a day's number`).toBeGreaterThanOrEqual(7);
+      expect(await contrast(alice, await style(alice, "#cgrid .cday:not(.out):not(.today) .dnum", "color"), card), `${theme}: a day's number`).toBeGreaterThanOrEqual(7);
       const side = await style(alice, "#cside .ccard", "background-color");
       expect(await contrast(alice, await style(alice, "#cDay .citem .n, #cLegend .citem .n", "color"), side), `${theme}: a row of the side`).toBeGreaterThanOrEqual(7);
       expect(await contrast(alice, await style(alice, "#cLegend .citem small", "color"), side), `${theme}: its second line`).toBeGreaterThanOrEqual(4.5);

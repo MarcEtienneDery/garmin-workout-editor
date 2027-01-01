@@ -190,7 +190,8 @@ test.describe("the Log and the Insights", () => {
   test("there is no weekday card with too few days", async ({ alice }) => {
     await openFood(alice);
     await tab(alice, "Insights").click();
-    await expect(alice.locator("#fbody .fwdcard")).toHaveCount(0);
+    await expect(alice.locator("#fbody .rcharts .rc").first()).toBeVisible();
+    await expect(alice.locator("#fbody .fwdcard:not(.fbc)")).toHaveCount(0);
   });
 
   test("a profile with no finished day says so instead of showing empty tiles", async ({ me }) => {

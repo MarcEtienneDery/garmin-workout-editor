@@ -431,7 +431,7 @@ test.describe("the look", () => {
           return { minFontPx: Math.min(...labels.map((l) => parseFloat(getComputedStyle(l).fontSize) * scale)), cutOff: labels.filter((l) => { const r = l.getBoundingClientRect(); return r.left < box.left - 0.5 || r.right > box.right + 0.5; }).length };
         }),
       );
-      expect(charts.length).toBe(9);
+      expect(charts.length).toBe(8);
       for (const c of charts) {
         expect(c.minFontPx, `${width}px: text size`).toBeGreaterThanOrEqual(9.5);
         expect(c.cutOff, `${width}px: labels cut off`).toBe(0);

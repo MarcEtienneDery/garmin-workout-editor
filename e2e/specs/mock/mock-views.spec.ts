@@ -159,7 +159,7 @@ test.describe("Activities in mock mode", () => {
 
   test("the Log mode comes back after Progress", async ({ gme }) => {
     await openView(gme, "activities");
-    await expect(gme.locator("#aModes button")).toHaveText(["Log", "Progress"]);
+    await expect(gme.locator("#aModes button")).toHaveText(["Log", "Progress", "Overview"]);
     await gme.locator("#aModes button", { hasText: "Progress" }).click();
     await expect(gme.locator("#astats")).toBeVisible();
     await gme.locator("#aModes button", { hasText: "Log" }).click();
