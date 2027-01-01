@@ -289,7 +289,7 @@ test.describe("The workout form: strength", () => {
     expect((await stepsOf(me, 0))[1]).toEqual({ ...LEGS.steps[1], exerciseName: "BARBELL_FRONT_SQUAT" });
   });
 
-  test("a superset of two exercises, with the rest after the round only, split again into its exercises", async ({ me, profile }) => {
+  test("a superset of two exercises, with a lap rest between them and a timed one after the round, split again into its exercises", async ({ me, profile }) => {
     const path = await makePlan(profile.api, profile.name);
     await openPlan(me, path);
     await openWorkout(me, "Legs");
@@ -298,13 +298,25 @@ test.describe("The workout form: strength", () => {
     expect(steps[1].repeatGroupIndex).toBe(steps[2].repeatGroupIndex);
     expect([steps[1].numberOfRepeats, steps[2].numberOfRepeats]).toEqual([3, 3]);
     expect([steps[1].restTimeSeconds, steps[2].restTimeSeconds]).toEqual([undefined, 120]);
+    expect([steps[1].restUntilLap, steps[2].restUntilLap]).toEqual([true, undefined]);
     const superset = card(me, "Superset");
     await expect(superset.getByLabel("Rounds", { exact: true })).toHaveValue("3");
-    await expect(superset.getByLabel("Rest after the round")).toHaveValue("2:00");
+    await expect(superset.getByLabel("Rest after the round", { exact: true })).toHaveValue("2:00");
+
+    const between = superset.getByLabel("Rest after: timed or lap button");
+    await expect(between).toHaveValue("lap");
+    await between.selectOption("time");
+    await typeIn(superset.getByLabel("Rest after", { exact: true }), "0:30");
+    steps = await stepsOf(me, 0);
+    expect([steps[1].restUntilLap, steps[1].restTimeSeconds]).toEqual([undefined, 30]);
+    await menuPick(me, "More for the superset", "Lap rest between exercises");
+    steps = await stepsOf(me, 0);
+    expect([steps[1].restUntilLap, steps[1].restTimeSeconds]).toEqual([true, undefined]);
 
     await menuPick(me, "More for the superset", "Split into its exercises");
     steps = await stepsOf(me, 0);
     expect(steps[1].repeatGroupIndex).not.toBe(steps[2].repeatGroupIndex);
+    expect([steps[1].restUntilLap, steps[1].restTimeSeconds, steps[2].restTimeSeconds]).toEqual([undefined, 120, 120]);
     await expect(card(me, "Barbell Back Squat")).toBeVisible();
     await expect(card(me, "Barbell Bench Press")).toBeVisible();
   });

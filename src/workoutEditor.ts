@@ -240,6 +240,19 @@ export class WorkoutEditor {
       }
     }
 
+    if (step.restUntilLap !== undefined) {
+      if (typeof step.restUntilLap !== "boolean") {
+        throw new Error(
+          `Step ${stepIndex}: Field 'restUntilLap' must be true or false, got ${typeof step.restUntilLap}`
+        );
+      }
+      if (step.restUntilLap && step.restTimeSeconds) {
+        throw new Error(
+          `Step ${stepIndex}: Use 'restUntilLap' or 'restTimeSeconds', not both`
+        );
+      }
+    }
+
     if (step.numberOfRepeats !== undefined) {
       if (typeof step.numberOfRepeats !== "number") {
         throw new Error(
@@ -463,7 +476,14 @@ export class WorkoutEditor {
       if (i + 1 < steps.length && steps[i + 1].stepType === "rest") {
         const restStep = steps[i + 1];
 
-        if (restStep.durationSeconds !== undefined) {
+        if (restStep.endCondition === "lap.button") {
+          if (restStep.repeatGroupIndex !== currentStep.repeatGroupIndex) {
+            merged.push(currentStep);
+            i++;
+            continue;
+          }
+          currentStep.restUntilLap = true;
+        } else if (restStep.durationSeconds !== undefined) {
           currentStep.restTimeSeconds = restStep.durationSeconds;
         } else if (restStep.endConditionValue !== undefined) {
           currentStep.restTimeSeconds = restStep.endConditionValue;
@@ -1018,7 +1038,14 @@ export class WorkoutEditor {
     return Math.round(weightLbs * 453.59237);
   }
 
-  private buildGarminRestStep(restSeconds: number): any {
+  private restStepsAfter(step: WorkoutStep): any[] {
+    if (step.restUntilLap) return [this.buildGarminRestStep("lap.button", 0)];
+    return step.restTimeSeconds !== undefined && step.restTimeSeconds > 0
+      ? [this.buildGarminRestStep("time", step.restTimeSeconds)]
+      : [];
+  }
+
+  private buildGarminRestStep(endCondition: "time" | "lap.button", endConditionValue: number): any {
     return {
       type: "ExecutableStepDTO",
       stepId: null,
@@ -1030,10 +1057,10 @@ export class WorkoutEditor {
         stepTypeKey: "rest",
       },
       endCondition: {
-        conditionTypeId: this.getEndConditionId("time"),
-        conditionTypeKey: "time",
+        conditionTypeId: this.getEndConditionId(endCondition),
+        conditionTypeKey: endCondition,
       },
-      endConditionValue: restSeconds,
+      endConditionValue,
       preferredEndConditionUnit: null,
       targetType: {
         workoutTargetTypeId: this.getTargetTypeId("no.target"),
@@ -1087,11 +1114,7 @@ export class WorkoutEditor {
       const garminSteps: any[] = [];
 
       for (const step of currentGroupSteps) {
-        garminSteps.push(this.convertStepToGarminFormat(step));
-
-        if (step.restTimeSeconds !== undefined && step.restTimeSeconds > 0) {
-          garminSteps.push(this.buildGarminRestStep(step.restTimeSeconds));
-        }
+        garminSteps.push(this.convertStepToGarminFormat(step), ...this.restStepsAfter(step));
       }
 
       if (numberOfRepeats !== undefined && numberOfRepeats > 1) {
@@ -1119,11 +1142,7 @@ export class WorkoutEditor {
       if (idx === undefined) {
         flushGroup();
         const garminStep = this.convertStepToGarminFormat(step);
-        unflattened.push(garminStep);
-
-        if (step.restTimeSeconds !== undefined && step.restTimeSeconds > 0) {
-          unflattened.push(this.buildGarminRestStep(step.restTimeSeconds));
-        }
+        unflattened.push(garminStep, ...this.restStepsAfter(step));
       } else if (idx !== currentGroupIndex) {
         flushGroup();
         currentGroupIndex = idx;

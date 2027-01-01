@@ -142,6 +142,7 @@
     if (num(st.weight)) metrics.push({ value: weight(st.weight, unit), label: "Weight" });
     if (num(st.weightPercentage)) metrics.push({ value: `${st.weightPercentage}%`, label: `of ${st.benchmarkKey ? prettyName(st.benchmarkKey) : "1RM"}` });
     if (num(st.restTimeSeconds)) metrics.push({ value: clock(st.restTimeSeconds), label: "Rest" });
+    else if (st.restUntilLap) metrics.push({ value: "Lap button", label: "Rest" });
     return { kind: kindOf(st), title, subtitle, metrics, open: !!m.lap && !m.seconds && !m.meters };
   }
 
@@ -150,7 +151,7 @@
       times,
       reps: String(num(st.endConditionValue) || num(st.reps)),
       load: num(st.weight) ? weight(st.weight, unit) : num(st.weightPercentage) ? `${st.weightPercentage}%` : "",
-      rest: num(st.restTimeSeconds) ? clock(st.restTimeSeconds) : "",
+      rest: num(st.restTimeSeconds) ? clock(st.restTimeSeconds) : st.restUntilLap ? "until lap" : "",
     };
   }
 
@@ -213,6 +214,7 @@
       const m = stepMetrics(st, w, pacer), text = describeStep(st, w, unit);
       segs.push({ key, index, kind: kindOf(st), st, seconds: m.seconds * count, meters: m.meters * count, assumed: m.assumed, paceFrom: m.paceFrom, open: m.open, count, text: [text.title, ...text.metrics.filter((x) => x.label !== "Rest").map((x) => (x.label === "Reps" ? `${x.value} reps` : x.value))].join(" · ") });
       if (num(st.restTimeSeconds)) segs.push({ key, index, kind: "rest", st, seconds: st.restTimeSeconds * count, meters: 0, assumed: false, paceFrom: null, open: false, count, text: `Rest ${clock(st.restTimeSeconds)}` });
+      else if (st.restUntilLap) segs.push({ key, index, kind: "rest", st, seconds: 0, meters: 0, assumed: false, paceFrom: null, open: true, count, text: "Rest until the lap button" });
     };
     (function walk(list, mult) {
       for (const n of list) {

@@ -324,6 +324,31 @@ describe("WorkoutEditor", () => {
       expect(transformed[1].durationSeconds).toBe(60);
     });
 
+    it("keeps a rest that ends on the lap button through a round trip, whatever value Garmin gives it", () => {
+      const rest = (value: number | null) => ({
+        type: "ExecutableStepDTO", stepType: { stepTypeKey: "rest" }, endCondition: { conditionTypeKey: "lap.button" }, endConditionValue: value,
+      });
+      const lift = (exerciseName: string) => ({
+        type: "ExecutableStepDTO", stepType: { stepTypeKey: "interval" }, exerciseName, endCondition: { conditionTypeKey: "reps" }, endConditionValue: 10,
+      });
+      for (const value of [10, 0, null]) {
+        const steps = (editor as any).transformWorkoutSteps([
+          { type: "RepeatGroupDTO", numberOfIterations: 3, workoutSteps: [lift("BARBELL_ROW"), rest(value), lift("PUSH_UP")] },
+        ]);
+        expect(steps.map((s: any) => [s.exerciseName, s.restUntilLap, s.restTimeSeconds])).toEqual([["BARBELL_ROW", true, undefined], ["PUSH_UP", undefined, undefined]]);
+        const [group] = (editor as any).unflattenSteps(steps);
+        expect(group.workoutSteps.map((s: any) => [s.stepType.stepTypeKey, s.endCondition.conditionTypeKey])).toEqual([["interval", "reps"], ["rest", "lap.button"], ["interval", "reps"]]);
+      }
+    });
+
+    it("keeps a lap rest that follows a repeat out of the repeat", () => {
+      const steps = (editor as any).transformWorkoutSteps([
+        { type: "RepeatGroupDTO", numberOfIterations: 3, workoutSteps: [{ stepType: { stepTypeKey: "interval" }, endCondition: { conditionTypeKey: "reps" }, endConditionValue: 10 }] },
+        { type: "ExecutableStepDTO", stepType: { stepTypeKey: "rest" }, endCondition: { conditionTypeKey: "lap.button" }, endConditionValue: 0 },
+      ]);
+      expect(steps.map((s: any) => [s.stepType, s.restUntilLap])).toEqual([["interval", undefined], ["rest", undefined]]);
+    });
+
     it("should convert weight from Garmin format to lbs", () => {
       const mockSteps = [
         {

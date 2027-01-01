@@ -78,6 +78,7 @@ export interface WorkoutStep {
   distanceMeters?: number;
   
   restTimeSeconds?: number;
+  restUntilLap?: boolean;
   
   numberOfRepeats?: number;
   repeatGroupIndex?: number;

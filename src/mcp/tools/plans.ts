@@ -41,6 +41,7 @@ export const workoutStepSchema = z.looseObject({
   weightPercentage: z.number().optional().describe("Percent of 1RM; requires benchmarkKey"),
   benchmarkKey: z.string().optional(),
   restTimeSeconds: z.number().optional(),
+  restUntilLap: z.boolean().optional().describe("Rest after the step until the lap button is pressed; instead of restTimeSeconds"),
   numberOfRepeats: z.number().optional(),
   repeatGroupIndex: z.number().optional(),
   stepOrder: z.number().optional(),
@@ -70,7 +71,8 @@ export type NewWorkout = z.infer<typeof newWorkoutSchema>;
 
 const STEP_FORMAT = `- steps is a flat list. Each step needs stepType, targetType and endCondition (except stepType "rest"), and endConditionValue > 0. Use endCondition "lap.button" with endConditionValue 0 for open-ended steps the athlete ends on the watch.
 - Mirror endConditionValue in the matching field, and keep them equal: reps -> reps, time -> durationSeconds (seconds), distance -> distanceMeters (meters).
-- Repeats: give consecutive steps the same repeatGroupIndex and numberOfRepeats. restTimeSeconds on a step adds a rest after it.
+- Repeats: give consecutive steps the same repeatGroupIndex and numberOfRepeats. restTimeSeconds on a step adds a timed rest after it; restUntilLap: true instead adds a rest that ends on the lap button (never both on one step).
+- Supersets (a repeat of two or more exercises): set restUntilLap: true on every exercise but the last, so the athlete can edit the weight and reps of the set on the watch before the next exercise, and restTimeSeconds on the last one for the rest after the round. Leave restUntilLap out only if the user asks for no stop between the exercises.
 - Strength steps: exerciseName must be a Garmin exercise (look it up with list_exercise_names); weight is in lbs; weightPercentage (percent of 1RM) also needs benchmarkKey.
 - Targets: heart.rate.zone -> targetValueOne/Two are bpm (min/max); pace.zone -> m/s (slower limit first); no.target needs no values.`;
 

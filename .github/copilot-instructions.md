@@ -19,6 +19,7 @@
   - Workout steps: convert grams to lbs unless unit already `pound`.
 - Workout step flattening: `WorkoutEditor.flattenSteps()` expands nested `RepeatGroupDTO`; `mergeRestIntoExercises()` folds first rest into prior step.
 - `lap.button` endCondition: Use `endConditionValue: 0` in workout JSON. The validator exempts `lap.button` from the positive-value requirement. This creates open-ended steps the user ends manually on their watch.
+- `restUntilLap: true` on a step is a rest after it that ends on the lap button, instead of the timed `restTimeSeconds` (never both). A superset has it on every exercise but the last by default; existing supersets are left as written.
 
 ## Developer Workflows (Canonical Commands)
 - Install/build: `npm install`, `npm run build`
